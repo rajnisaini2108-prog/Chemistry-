@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Searchable, page-by-page text edition of the Class XII Chemistry emergency exam-ready booklet for 2026–27.">
+  <title>Class XII Chemistry — searchable booklet</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #172b45;
+      background: #f3f6fa;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 280px;
+    }
+
+    header {
+      padding: 1.5rem max(1rem, calc((100vw - 900px) / 2));
+      color: #fff;
+      background: #15385e;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 4vw, 2rem);
+    }
+
+    header p {
+      margin: .45rem 0 0;
+      color: #d7e7f8;
+    }
+
+    main {
+      width: min(900px, 100%);
+      margin: 1.25rem auto;
+      padding: 0 1rem;
+    }
+
+    .controls, article {
+      border: 1px solid #d5deea;
+      border-radius: .75rem;
+      background: #fff;
+      box-shadow: 0 2px 10px #173a5b0d;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: .75rem;
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    form {
+      display: flex;
+      align-items: end;
+      flex-wrap: wrap;
+      gap: .5rem;
+    }
+
+    label {
+      display: grid;
+      gap: .3rem;
+      font-weight: 650;
+    }
+
+    input, button {
+      min-height: 2.75rem;
+      border: 1px solid #9aacc0;
+      border-radius: .45rem;
+      font: inherit;
+    }
+
+    input {
+      width: 7rem;
+      padding: .5rem .65rem;
+    }
+
+    button {
+      padding: .5rem .85rem;
+      color: #fff;
+      background: #176b70;
+      border-color: #176b70;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    button:hover { background: #10565a; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+
+    #pageStatus {
+      min-height: 1.4rem;
+      flex-basis: 100%;
+      margin: 0;
+      color: #485c72;
+    }
+
+    article {
+      padding: clamp(1rem, 4vw, 2rem);
+    }
+
+    article h2 {
+      margin: 0 0 1rem;
+      color: #176b70;
+      font-size: 1.35rem;
+    }
+
+    #pageText {
+      margin: 0;
+      color: #202b38;
+      font: 400 .98rem/1.58 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      tab-size: 2;
+    }
+
+    .loading, .error {
+      padding: 1rem;
+      border-radius: .5rem;
+      background: #fff;
+    }
+
+    .error { color: #8b1d1d; }
+
+    footer {
+      padding: 1rem;
+      text-align: center;
+      color: #53677d;
+      font-size: .9rem;
+    }
+
+    @media (max-width: 420px) {
+      .controls { align-items: stretch; }
+      .controls form { width: 100%; }
+      .controls form:first-child { flex: 1 1 100%; }
+      form label { flex: 1; }
+      input { width: 100%; }
+      #pageText { font-size: .9rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Class XII Chemistry</h1>
+    <p>7-Hour Emergency Exam-Ready Booklet · 2026–27 · searchable text edition</p>
+  </header>
+
+  <main>
+    <section class="controls" aria-label="Page navigation">
+      <form id="pageForm">
+        <label for="pageNumber">Go to page (1–33)</label>
+        <input id="pageNumber" name="p" type="number" inputmode="numeric" min="1" max="33" step="1" required>
+        <button type="submit">Open page</button>
+      </form>
+      <button id="previousPage" type="button" aria-label="Previous page">← Previous</button>
+      <button id="nextPage" type="button" aria-label="Next page">Next →</button>
+      <p id="pageStatus" role="status" aria-live="polite"></p>
+    </section>
+
+    <article id="page" aria-labelledby="pageTitle" class="loading">
+      <h2 id="pageTitle">Loading booklet text…</h2>
+      <pre id="pageText"></pre>
+    </article>
+  </main>
+
+  <footer>Text extracted from the supplied 33-page PDF. Use your browser’s find function to search within the current page.</footer>
+
+  <script>
+    const pageForm = document.querySelector("#pageForm");
+    const pageNumber = document.querySelector("#pageNumber");
+    const pageTitle = document.querySelector("#pageTitle");
+    const pageText = document.querySelector("#pageText");
+    const pageStatus = document.querySelector("#pageStatus");
+    const previousPage = document.querySelector("#previousPage");
+    const nextPage = document.querySelector("#nextPage");
+    const article = document.querySelector("#page");
+    let pages = [];
+
+    function showPage(number, updateHistory = true) {
+      if (!Number.isInteger(number) || number < 1 || number > pages.length) {
+        pageStatus.textContent = `Enter a page number from 1 to ${pages.length}.`;
+        pageNumber.setAttribute("aria-invalid", "true");
+        return;
+      }
+
+      pageNumber.removeAttribute("aria-invalid");
+      pageNumber.value = String(number);
+      pageTitle.textContent = `Page ${number} of ${pages.length}`;
+      pageText.textContent = pages[number - 1].text;
+      pageStatus.textContent = `Showing page ${number} of ${pages.length}.`;
+      previousPage.disabled = number === 1;
+      nextPage.disabled = number === pages.length;
+      article.classList.remove("loading", "error");
+
+      if (updateHistory) {
+        const url = new URL(window.location.href);
+        url.searchParams.set("p", String(number));
+        window.history.pushState({ page: number }, "", url);
+      }
+    }
+
+    async function start() {
+      try {
+        const response = await fetch("./pages.json");
+        if (!response.ok) throw new Error(`Could not load booklet text (${response.status}).`);
+        pages = await response.json();
+        if (pages.length !== 33 || pages.some((page, index) => page.number !== index + 1 || !page.text)) {
+          throw new Error("The booklet text data is incomplete or out of order.");
+        }
+        const requested = Number(new URLSearchParams(window.location.search).get("p") || "1");
+        showPage(requested, false);
+      } catch (error) {
+        article.classList.remove("loading");
+        article.classList.add("error");
+        pageTitle.textContent = "Booklet text unavailable";
+        pageStatus.textContent = error.message;
+      }
+    }
+
+    pageForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      showPage(Number(pageNumber.value));
+    });
+
+    previousPage.addEventListener("click", () => showPage(Number(pageNumber.value) - 1));
+    nextPage.addEventListener("click", () => showPage(Number(pageNumber.value) + 1));
+
+    window.addEventListener("popstate", () => {
+      const requested = Number(new URLSearchParams(window.location.search).get("p") || "1");
+      showPage(requested, false);
+    });
+
+    start();
+  </script>
+</body>
+</html>
